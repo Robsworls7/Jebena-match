@@ -16,8 +16,53 @@ const REPORTS_TO_BLOCK = 3; // a person reported this many times gets blocked un
 
 app.use(express.static(path.join(__dirname, "public")));
 
+// ---- TURN relay (helps people on strict networks connect) -------------------
+// Set TURN_USERNAME and TURN_PASSWORD in your host's environment settings
+// (copy them from your Metered dashboard). TURN_HOST is optional.
+// If they are missing, the app still works with free STUN servers only.
+const TURN_USERNAME = process.env.TURN_USERNAME;
+const TURN_PASSWORD = process.env.TURN_PASSWORD;
+const TURN_HOST = process.env.TURN_HOST || "global.relay.metered.ca";
+// Optional alternative: a web address that returns a ready-made list of servers.
+const TURN_CREDENTIALS_URL = process.env.TURN_CREDENTIALS_URL;
+
+const STUN_ONLY = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
+];
+let iceCache = { at: 0, servers: STUN_ONLY };
+
+function fixedTurnServers() {
+  const auth = { username: TURN_USERNAME, credential: TURN_PASSWORD };
+  return [
+    { urls: `turn:${TURN_HOST}:80`, ...auth },
+    { urls: `turn:${TURN_HOST}:80?transport=tcp`, ...auth },
+    { urls: `turn:${TURN_HOST}:443`, ...auth },
+    { urls: `turns:${TURN_HOST}:443?transport=tcp`, ...auth },
+  ];
+}
+
+app.get("/ice", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (TURN_USERNAME && TURN_PASSWORD) return res.json([...STUN_ONLY, ...fixedTurnServers()]);
+  if (!TURN_CREDENTIALS_URL) return res.json(STUN_ONLY);
+  if (Date.now() - iceCache.at < 10 * 60 * 1000) return res.json(iceCache.servers);
+  try {
+    const r = await fetch(TURN_CREDENTIALS_URL);
+    if (!r.ok) throw new Error("status " + r.status);
+    const turn = await r.json();
+    iceCache = { at: Date.now(), servers: [...STUN_ONLY, ...turn] };
+    res.json(iceCache.servers);
+  } catch (e) {
+    console.error("Could not fetch TURN credentials:", e.message);
+    res.json(STUN_ONLY);
+  }
+});
+// -----------------------------------------------------------------------------
+
 const waiting = [];             // socket ids waiting for a partner
 const partners = new Map();     // socket id -> partner socket id
+const lastPartner = new Map();  // socket id -> who they were paired with last
 const reportCounts = new Map(); // ip address -> number of reports
 
 function ipOf(socket) {
@@ -38,11 +83,24 @@ function removeFromQueue(id) {
   if (i !== -1) waiting.splice(i, 1);
 }
 
+// Pick someone new if possible. Only re-pair with the previous partner when
+// nobody else is waiting.
 function findMatch(socket) {
-  while (waiting.length) {
-    const id = waiting.shift();
-    const other = io.sockets.sockets.get(id);
-    if (other && other.id !== socket.id) return other;
+  const last = lastPartner.get(socket.id);
+  let fallbackIndex = -1;
+  for (let i = 0; i < waiting.length; i++) {
+    const other = io.sockets.sockets.get(waiting[i]);
+    if (!other || other.id === socket.id) continue;
+    if (other.id === last) {
+      if (fallbackIndex === -1) fallbackIndex = i;
+      continue;
+    }
+    waiting.splice(i, 1);
+    return other;
+  }
+  if (fallbackIndex !== -1) {
+    const [id] = waiting.splice(fallbackIndex, 1);
+    return io.sockets.sockets.get(id) || null;
   }
   return null;
 }
@@ -72,6 +130,8 @@ io.on("connection", (socket) => {
     if (other) {
       partners.set(socket.id, other.id);
       partners.set(other.id, socket.id);
+      lastPartner.set(socket.id, other.id);
+      lastPartner.set(other.id, socket.id);
       other.emit("matched", { initiator: false });
       socket.emit("matched", { initiator: true });
     } else {
@@ -114,6 +174,7 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {
     unpair(socket);
     removeFromQueue(socket.id);
+    lastPartner.delete(socket.id);
     broadcastCount();
   });
 });
