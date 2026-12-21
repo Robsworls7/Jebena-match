@@ -1,1 +1,412 @@
-jebena
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17100b">
+<title>Jebena-Match</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root {
+    --night: #17100b;     /* roasted coffee, shows around the phone column on desktop */
+    --pane: #241912;
+    --cream: #f3e3c3;
+    --gold: #f2b230;
+    --gold-ink: #2b1810;
+    --green: #0b5d3b;
+    --danger: #ff8a80;
+    --glass: rgba(23, 14, 9, .55);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--night);
+    color: #fff;
+    font-family: ui-rounded, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+
+  /* ---- the two stacked screens ---- */
+  #app {
+    width: min(100%, 520px);
+    height: 100vh; height: 100dvh;
+    margin: 0 auto;
+    display: flex; flex-direction: column; gap: 2px;
+    background: var(--night);
+  }
+  .pane { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--pane); }
+  .pane video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #local { transform: scaleX(-1); }
+
+  /* ---- round glass buttons (like skip / mute) ---- */
+  .round {
+    width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+    display: grid; place-items: center; cursor: pointer;
+    background: var(--glass); color: #fff;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  .round.big { width: 54px; height: 54px; }
+  .round svg { width: 24px; height: 24px; }
+  .round:disabled { opacity: .35; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+  /* ---- top screen: stranger ---- */
+  .badge {
+    position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top, 0px));
+    display: flex; align-items: center; gap: 8px; pointer-events: none;
+    text-shadow: 0 1px 6px rgba(0,0,0,.6);
+  }
+  .badge img { width: 38px; height: 38px; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,.4); }
+  .badge strong { display: block; font-size: 1.05rem; line-height: 1.1; }
+  .badge span { font-size: .78rem; opacity: .85; }
+
+  .top-actions {
+    position: absolute; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px));
+    display: flex; gap: 8px;
+  }
+  #nextBtn { position: absolute; right: 12px; bottom: 12px; }
+
+  .center {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center;
+    pointer-events: none;
+  }
+  #status { margin: 0; font-size: 1.1rem; color: var(--cream); text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+  #startBtn {
+    pointer-events: auto; cursor: pointer; border: 0; border-radius: 999px;
+    padding: 14px 44px; font: inherit; font-size: 1.15rem; font-weight: 800;
+    background: var(--gold); color: var(--gold-ink);
+  }
+
+  /* ---- bottom screen: you ---- */
+  #messages {
+    position: absolute; left: 12px; right: 12px; bottom: 68px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+    pointer-events: none;
+  }
+  .msg {
+    max-width: 85%; padding: 7px 12px; border-radius: 16px;
+    line-height: 1.3; overflow-wrap: anywhere; font-size: .95rem;
+  }
+  .msg.them { background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .msg.you { align-self: flex-end; background: var(--gold); color: var(--gold-ink); }
+  .msg.system { align-self: center; background: none; padding: 2px; font-size: .82rem; color: var(--cream); text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+
+  #chatForm {
+    position: absolute; left: 12px; right: 68px; bottom: 12px; height: 44px;
+    display: flex; align-items: center; gap: 6px; padding: 0 4px 0 16px; border-radius: 999px;
+    background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  #chatInput {
+    flex: 1; min-width: 0; border: 0; background: transparent; color: #fff; font: inherit; font-size: 16px;
+  }
+  #chatInput::placeholder { color: rgba(255,255,255,.65); }
+  #chatInput:focus-visible { outline: none; }
+  #chatForm:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+  #sendBtn {
+    width: 36px; height: 36px; border: 0; border-radius: 50%; padding: 0; cursor: pointer;
+    display: grid; place-items: center; background: var(--gold); color: var(--gold-ink);
+  }
+  #sendBtn svg { width: 18px; height: 18px; }
+  #sendBtn:disabled { opacity: .4; cursor: not-allowed; }
+  #muteBtn { position: absolute; right: 12px; bottom: 12px; }
+  #muteBtn .off { display: none; }
+  #muteBtn.muted .on { display: none; }
+  #muteBtn.muted .off { display: block; }
+
+  /* ---- things that only exist while chatting ---- */
+  #app[data-state="idle"] .when-active { display: none; }
+  #app:not([data-state="idle"]) #startBtn { display: none; }
+
+  /* ---- age gate ---- */
+  #gate {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+    background: var(--night); padding: 24px; overflow-y: auto;
+  }
+  .gate-box { max-width: 400px; width: 100%; }
+  .gate-box img { width: 88px; height: 88px; border-radius: 22px; display: block; margin-bottom: 20px; }
+  .gate-box h2 { font-size: 1.7rem; line-height: 1.15; margin: 0 0 10px; }
+  .gate-box p { color: var(--cream); opacity: .85; line-height: 1.5; margin: 0 0 20px; }
+  .gate-box label { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 20px; line-height: 1.4; }
+  .gate-box input[type=checkbox] { margin-top: 3px; width: 20px; height: 20px; accent-color: var(--gold); }
+  #gateStart {
+    width: 100%; cursor: pointer; border: 0; border-radius: 999px; padding: 14px;
+    font: inherit; font-size: 1.05rem; font-weight: 800; background: var(--gold); color: var(--gold-ink);
+  }
+  #gateStart:disabled { opacity: .4; cursor: not-allowed; }
+  #gateError { color: var(--danger); min-height: 1.4em; margin: 14px 0 0; }
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <div class="gate-box">
+    <img src="/icon.svg" alt="">
+    <h2>በቡና ሰዓት በቪዲዮ ከአዲስ ሰው ጋር ይተዋወቁ</h2>
+    <p>በቪዲዮ ከማታውቁት ሰው ጋር ትገናኛላችሁ። አንድ ሰው ካስቸገራችሁ ወይም ምቾት ካሳጣችሁ፣ ባንዲራውን ተጭናችሁ ሪፖርት አድርጉና እለፉ።</p>
+    <label>
+      <input type="checkbox" id="ageCheck">
+      <span>ዕድሜዬ 18 ወይም ከዚያ በላይ ነው፤ ደንቦቹንም አከብራለሁ፡ እርቃንነት፣ ትንኮሳ ወይም ሕገ-ወጥ ይዘት የለም</span>
+    </label>
+    <button id="gateStart" disabled>ካሜራ ይፍቀዱና ይጀምሩ</button>
+    <p id="gateError" role="alert"></p>
+  </div>
+</div>
+
+<div id="app" data-state="idle">
+
+  <!-- top: the stranger -->
+  <section class="pane">
+    <video id="remote" autoplay playsinline></video>
+
+    <div class="center">
+      <p id="status">Press Start to meet someone.</p>
+      <button id="startBtn">Start</button>
+    </div>
+
+    <div class="badge">
+      <img src="/icon.svg" alt="">
+      <div><strong>Jebena-Match</strong><span id="online">9 online</span></div>
+    </div>
+
+    <div class="top-actions when-active">
+      <button class="round" id="reportBtn" aria-label="Report this person" title="Report" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18"/><path d="M6 4h12l-2.5 4.5L18 13H6"/></svg>
+      </button>
+      <button class="round" id="stopBtn" aria-label="Stop" title="Stop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <button class="round big when-active" id="nextBtn" aria-label="Next person" title="Next">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.5 5.5l10 6.5-10 6.5z"/><rect x="17.5" y="5.5" width="2.8" height="13" rx="1.2"/></svg>
+    </button>
+  </section>
+
+  <!-- bottom: you -->
+  <section class="pane">
+    <video id="local" autoplay playsinline muted></video>
+
+    <div id="messages" class="when-active" aria-live="polite"></div>
+
+    <form id="chatForm" class="when-active">
+      <input id="chatInput" type="text" maxlength="500" placeholder="Say something..." autocomplete="off" disabled>
+      <button id="sendBtn" aria-label="Send" disabled>
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.5L21 3l-8.5 18-2.2-7.3z"/></svg>
+      </button>
+    </form>
+
+    <button class="round when-active" id="muteBtn" aria-label="Mute stranger" aria-pressed="false" title="Mute stranger">
+      <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg>
+      <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
+    </button>
+  </section>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  // ---- Settings -------------------------------------------------------------
+  // STUN servers help two browsers find each other. Free.
+  // If some pairs only see a black screen, add a TURN server (for example the
+  // free tier from Metered) by pasting its details into this list:
+  //   { urls: "turn:YOUR_TURN_HOST:443", username: "YOUR_USERNAME", credential: "YOUR_PASSWORD" }
+  const ICE_SERVERS = [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+  ];
+  const MAX_MESSAGES_ON_SCREEN = 6;
+  // ---------------------------------------------------------------------------
+
+  const $ = (id) => document.getElementById(id);
+  const socket = io();
+
+  let localStream = null;
+  let pc = null;
+  let pendingCandidates = [];
+  let state = "idle"; // idle | searching | matched
+
+  function setState(next, statusText) {
+    state = next;
+    $("app").dataset.state = next;
+    $("reportBtn").disabled = next !== "matched";
+    $("chatInput").disabled = next !== "matched";
+    $("sendBtn").disabled = next !== "matched";
+    const status = $("status");
+    if (statusText) { status.textContent = statusText; status.hidden = false; }
+    else status.hidden = true;
+  }
+
+  function addMessage(kind, text) {
+    const div = document.createElement("div");
+    div.className = "msg " + kind;
+    div.textContent = text; // textContent keeps strangers from injecting HTML
+    const box = $("messages");
+    box.appendChild(div);
+    while (box.children.length > MAX_MESSAGES_ON_SCREEN) box.removeChild(box.firstChild);
+  }
+
+  function clearMessages() { $("messages").innerHTML = ""; }
+
+  // ---- Camera ---------------------------------------------------------------
+  async function getCamera() {
+    if (localStream) return true;
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      $("local").srcObject = localStream;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // ---- WebRTC ---------------------------------------------------------------
+  function closePeer() {
+    if (pc) { pc.close(); pc = null; }
+    pendingCandidates = [];
+    $("remote").srcObject = null;
+  }
+
+  function createPeer(initiator) {
+    closePeer();
+    const peer = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    pc = peer;
+    localStream.getTracks().forEach((t) => peer.addTrack(t, localStream));
+
+    peer.ontrack = (e) => { if (peer === pc) $("remote").srcObject = e.streams[0]; };
+    peer.onicecandidate = (e) => {
+      if (peer === pc && e.candidate) socket.emit("signal", { candidate: e.candidate });
+    };
+    peer.onconnectionstatechange = () => {
+      if (peer !== pc) return;
+      if (peer.connectionState === "connected") {
+        $("status").hidden = true;
+      } else if (peer.connectionState === "failed") {
+        addMessage("system", "Could not connect. Finding someone new...");
+        next();
+      }
+    };
+
+    if (initiator) {
+      peer.createOffer()
+        .then((offer) => peer.setLocalDescription(offer))
+        .then(() => socket.emit("signal", { description: peer.localDescription }))
+        .catch(console.error);
+    }
+  }
+
+  socket.on("signal", async ({ description, candidate }) => {
+    if (!pc) return;
+    try {
+      if (description) {
+        await pc.setRemoteDescription(description);
+        if (description.type === "offer") {
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          socket.emit("signal", { description: pc.localDescription });
+        }
+        for (const c of pendingCandidates) await pc.addIceCandidate(c);
+        pendingCandidates = [];
+      } else if (candidate) {
+        if (pc.remoteDescription) await pc.addIceCandidate(candidate);
+        else pendingCandidates.push(candidate);
+      }
+    } catch (e) { console.error(e); }
+  });
+
+  // ---- Server events --------------------------------------------------------
+  socket.on("waiting", () => setState("searching", "Looking for someone..."));
+
+  socket.on("matched", ({ initiator }) => {
+    clearMessages();
+    addMessage("system", "You are connected. Say hi.");
+    setState("matched", "Connecting...");
+    createPeer(initiator);
+  });
+
+  socket.on("partner-left", () => {
+    closePeer();
+    clearMessages();
+    addMessage("system", "Stranger left. Looking for someone new...");
+    setState("searching", "Looking for someone...");
+    socket.emit("ready");
+  });
+
+  socket.on("chat", (text) => addMessage("them", text));
+  socket.on("online", (n) => { $("online").textContent = n + " online"; });
+
+  socket.on("blocked", () => {
+    closePeer();
+    setState("idle", "You have been blocked after several reports.");
+  });
+
+  // ---- Buttons --------------------------------------------------------------
+  function start() {
+    setState("searching", "Looking for someone...");
+    socket.emit("ready");
+  }
+
+  function next() {
+    closePeer();
+    clearMessages();
+    setState("searching", "Looking for someone...");
+    socket.emit("ready");
+  }
+
+  function stop() {
+    socket.emit("leave");
+    closePeer();
+    clearMessages();
+    setState("idle", "Press Start to meet someone.");
+  }
+
+  $("startBtn").addEventListener("click", start);
+  $("nextBtn").addEventListener("click", next);
+  $("stopBtn").addEventListener("click", stop);
+
+  $("reportBtn").addEventListener("click", () => {
+    if (state !== "matched") return;
+    if (confirm("Report this person and move on?")) {
+      socket.emit("report");
+      next();
+    }
+  });
+
+  // Mutes the stranger's sound on your side (they can still hear you).
+  $("muteBtn").addEventListener("click", () => {
+    const muted = !$("remote").muted;
+    $("remote").muted = muted;
+    const btn = $("muteBtn");
+    btn.classList.toggle("muted", muted);
+    btn.setAttribute("aria-pressed", String(muted));
+    btn.setAttribute("aria-label", muted ? "Unmute stranger" : "Mute stranger");
+    btn.title = muted ? "Unmute stranger" : "Mute stranger";
+  });
+
+  $("chatForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = $("chatInput").value.trim();
+    if (!text || state !== "matched") return;
+    socket.emit("chat", text);
+    addMessage("you", text);
+    $("chatInput").value = "";
+  });
+
+  // ---- Age gate -------------------------------------------------------------
+  $("ageCheck").addEventListener("change", (e) => { $("gateStart").disabled = !e.target.checked; });
+
+  $("gateStart").addEventListener("click", async () => {
+    $("gateError").textContent = "";
+    const ok = await getCamera();
+    if (!ok) {
+      $("gateError").textContent = "Camera or microphone is blocked. Allow access in your browser's address bar, then try again.";
+      return;
+    }
+    $("gate").hidden = true;
+    start();
+  });
+
+  setState("idle", "Press Start to meet someone.");
+</script>
+</body>
+</html>
