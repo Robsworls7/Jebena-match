@@ -1,203 +1,513 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="am">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#17100b">
+<meta name="theme-color" content="#060d0a">
 <title>Jebena-Match</title>
-<link rel="icon" type="image/svg+xml" href="/icon.svg">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link id="favSvg" rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@500;700;800&family=Plus+Jakarta+Sans:wght@600;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --night: #17100b;     /* roasted coffee, shows around the phone column on desktop */
-    --pane: #241912;
-    --cream: #f3e3c3;
-    --gold: #f2b230;
-    --gold-ink: #2b1810;
-    --green: #0b5d3b;
-    --danger: #ff8a80;
-    --glass: rgba(23, 14, 9, .55);
+    --bg: #060d0a;
+    --pane: #0f1612;
+    --gold: #f5b935;
+    --gold-glow: rgba(245, 185, 53, 0.45);
+    --gold-ink: #1f1208;
+    --emerald: #00e599;
+    --cream: #f5ebd6;
+    --danger: #ff7b72;
+    --glass: rgba(10, 18, 14, 0.58);
+    --border: rgba(255, 255, 255, 0.12);
   }
+
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; }
+
   body {
-    background: var(--night);
+    background: radial-gradient(circle at 50% 30%, #0d2b1d 0%, #070e0b 55%, #040705 100%);
     color: #fff;
-    font-family: ui-rounded, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    font-family: "Plus Jakarta Sans", "Noto Sans Ethiopic", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
 
-  /* ---- the two stacked screens ---- */
   #app {
-    width: min(100%, 520px);
-    height: 100vh; height: 100dvh;
+    position: relative;
+    width: min(100%, 480px);
+    height: 100vh;
+    height: 100dvh;
     margin: 0 auto;
-    display: flex; flex-direction: column; gap: 2px;
-    background: var(--night);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, rgba(0, 229, 153, 0.14) 0%, rgba(11, 93, 59, 0.26) 38%, rgba(6, 13, 10, 0.96) 74%);
+    box-shadow: 0 24px 90px rgba(0, 0, 0, 0.72);
   }
+
+  #app[data-state="idle"] .pane-bottom { display: none; }
+  #app[data-state="idle"] .pane-top { flex: 1; background: transparent; }
+  #app[data-state="idle"] #remote { opacity: 0; }
+  #app[data-state="idle"] .active-only { display: none !important; }
+  #app:not([data-state="idle"]) .idle-only { display: none !important; }
+  #app:not([data-state="idle"]) { gap: 2px; background: #040705; }
+
   .pane { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--pane); }
-  .pane video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .pane video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.3s ease; }
   #local { transform: scaleX(-1); }
 
-  /* ---- round glass buttons (like skip / mute) ---- */
-  .round {
-    width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
-    display: grid; place-items: center; cursor: pointer;
-    background: var(--glass); color: #fff;
-    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  /* ---- Glowing Jebena Logo ---- */
+  .logo-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    animation: float 4s ease-in-out infinite;
   }
-  .round.big { width: 54px; height: 54px; }
-  .round svg { width: 24px; height: 24px; }
-  .round:disabled { opacity: .35; cursor: not-allowed; }
-  button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .logo-stage::before {
+    content: "";
+    position: absolute;
+    inset: -26px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, rgba(245, 185, 53, 0.42) 0%, rgba(0, 229, 153, 0.22) 48%, transparent 74%);
+    filter: blur(18px);
+    animation: glowPulse 3.4s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .logo-stage img {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 26px;
+    filter: drop-shadow(0 0 18px rgba(245, 185, 53, 0.45)) drop-shadow(0 12px 26px rgba(0, 0, 0, 0.65));
+    box-shadow: 0 0 0 1.5px rgba(245, 185, 53, 0.45), 0 0 36px rgba(245, 185, 53, 0.28);
+  }
+  .logo-stage.sm { width: 84px; height: 84px; }
+  .logo-stage.sm::before { inset: -18px; filter: blur(14px); }
+  .logo-stage.sm img { border-radius: 22px; }
+  .logo-stage.lg { width: 124px; height: 124px; }
+  .logo-stage.lg::before { inset: -34px; filter: blur(24px); }
+  .logo-stage.lg img { border-radius: 32px; }
 
-  /* ---- top screen: stranger ---- */
-  .badge {
-    position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top, 0px));
-    display: flex; align-items: center; gap: 8px; pointer-events: none;
-    text-shadow: 0 1px 6px rgba(0,0,0,.6);
+  @keyframes glowPulse {
+    0%, 100% { transform: scale(0.94); opacity: 0.78; }
+    50% { transform: scale(1.14); opacity: 1; }
   }
-  .badge img { width: 38px; height: 38px; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,.4); }
-  .badge strong { display: block; font-size: 1.05rem; line-height: 1.1; }
-  .badge span { font-size: .78rem; opacity: .85; }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.22); opacity: 0.75; }
+  }
+
+  /* ---- Idle Screen ---- */
+  .idle-hero {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 22px calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .idle-topbar { display: flex; justify-content: space-between; align-items: center; }
+
+  .icon-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    color: var(--cream);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 700;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .icon-chip.btn { width: 40px; padding: 0; justify-content: center; cursor: pointer; }
+  .icon-chip.btn:active { transform: scale(0.93); }
+
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 10px var(--emerald), 0 0 0 4px rgba(0, 229, 153, 0.16);
+    animation: pulse 1.9s ease-in-out infinite;
+  }
+
+  .hero-center {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 18px;
+  }
+
+  .brand-title {
+    margin: 0;
+    font-size: 2.35rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    text-shadow: 0 0 28px rgba(0, 229, 153, 0.28);
+  }
+
+  .hero-bottom { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .mini-chips { display: flex; gap: 10px; }
+
+  #startBtn {
+    width: 100%;
+    height: 58px;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 1.12rem;
+    font-weight: 800;
+    color: var(--gold-ink);
+    background: linear-gradient(135deg, #ffd46b 0%, #f2b230 55%, #e59816 100%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    box-shadow: 0 10px 30px var(--gold-glow), 0 0 0 1px rgba(255, 255, 255, 0.28) inset;
+    transition: transform 0.15s ease;
+  }
+  #startBtn:active { transform: scale(0.97); }
+
+  /* ---- Active Chat Controls ---- */
+  .round {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    background: var(--glass);
+    color: #fff;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: transform 0.14s ease;
+  }
+  .round:active { transform: scale(0.92); }
+  .round.big {
+    width: 56px;
+    height: 56px;
+    border: 0;
+    color: var(--gold-ink);
+    background: linear-gradient(135deg, #ffd46b 0%, #f2b230 100%);
+    box-shadow: 0 8px 26px var(--gold-glow);
+  }
+  .round svg { width: 22px; height: 22px; }
+  .round:disabled { opacity: 0.35; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  .badge {
+    position: absolute;
+    left: 12px;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px 4px 4px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    pointer-events: none;
+  }
+  .badge img { width: 32px; height: 32px; border-radius: 10px; object-fit: cover; }
+  .badge strong { display: block; font-size: 0.88rem; line-height: 1.05; }
+  .badge span { font-size: 0.72rem; color: var(--emerald); font-weight: 700; }
 
   .top-actions {
-    position: absolute; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px));
-    display: flex; gap: 8px;
+    position: absolute;
+    right: 12px;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    display: flex;
+    gap: 8px;
   }
+
   #nextBtn { position: absolute; right: 12px; bottom: 12px; }
 
-  .center {
-    position: absolute; inset: 0; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center;
-    pointer-events: none;
-  }
-  #status { margin: 0; font-size: 1.1rem; color: var(--cream); text-shadow: 0 1px 8px rgba(0,0,0,.6); }
-  #startBtn {
-    pointer-events: auto; cursor: pointer; border: 0; border-radius: 999px;
-    padding: 14px 44px; font: inherit; font-size: 1.15rem; font-weight: 800;
-    background: var(--gold); color: var(--gold-ink);
+  .status-overlay { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  #status {
+    margin: 0;
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: rgba(8, 16, 12, 0.72);
+    border: 1px solid rgba(0, 229, 153, 0.28);
+    box-shadow: 0 0 24px rgba(0, 229, 153, 0.16);
+    backdrop-filter: blur(10px);
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--cream);
   }
 
-  /* ---- bottom screen: you ---- */
   #messages {
-    position: absolute; left: 12px; right: 12px; bottom: 68px;
-    display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 68px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
     pointer-events: none;
   }
-  .msg {
-    max-width: 85%; padding: 7px 12px; border-radius: 16px;
-    line-height: 1.3; overflow-wrap: anywhere; font-size: .95rem;
-  }
-  .msg.them { background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-  .msg.you { align-self: flex-end; background: var(--gold); color: var(--gold-ink); }
-  .msg.system { align-self: center; background: none; padding: 2px; font-size: .82rem; color: var(--cream); text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  .msg { max-width: 82%; padding: 8px 13px; border-radius: 18px; line-height: 1.3; overflow-wrap: anywhere; font-size: 0.94rem; }
+  .msg.them { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(10px); }
+  .msg.you { align-self: flex-end; background: var(--gold); color: var(--gold-ink); font-weight: 700; }
+  .msg.system { align-self: center; background: rgba(0, 0, 0, 0.45); padding: 4px 12px; border-radius: 999px; font-size: 0.78rem; color: var(--cream); }
 
   #chatForm {
-    position: absolute; left: 12px; right: 68px; bottom: 12px; height: 44px;
-    display: flex; align-items: center; gap: 6px; padding: 0 4px 0 16px; border-radius: 999px;
-    background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    position: absolute;
+    left: 12px;
+    right: 68px;
+    bottom: 12px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 4px 0 16px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(12px);
   }
-  #chatInput {
-    flex: 1; min-width: 0; border: 0; background: transparent; color: #fff; font: inherit; font-size: 16px;
-  }
-  #chatInput::placeholder { color: rgba(255,255,255,.65); }
+  #chatInput { flex: 1; min-width: 0; border: 0; background: transparent; color: #fff; font: inherit; font-size: 16px; }
+  #chatInput::placeholder { color: rgba(255, 255, 255, 0.55); }
   #chatInput:focus-visible { outline: none; }
-  #chatForm:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
-  #sendBtn {
-    width: 36px; height: 36px; border: 0; border-radius: 50%; padding: 0; cursor: pointer;
-    display: grid; place-items: center; background: var(--gold); color: var(--gold-ink);
-  }
-  #sendBtn svg { width: 18px; height: 18px; }
-  #sendBtn:disabled { opacity: .4; cursor: not-allowed; }
+  #sendBtn { width: 36px; height: 36px; border: 0; border-radius: 50%; padding: 0; cursor: pointer; display: grid; place-items: center; background: var(--gold); color: var(--gold-ink); }
+  #sendBtn svg { width: 17px; height: 17px; }
+  #sendBtn:disabled { opacity: 0.35; cursor: not-allowed; }
+
   #muteBtn { position: absolute; right: 12px; bottom: 12px; }
   #muteBtn .off { display: none; }
   #muteBtn.muted .on { display: none; }
   #muteBtn.muted .off { display: block; }
 
-  /* ---- things that only exist while chatting ---- */
-  #app[data-state="idle"] .when-active { display: none; }
-  #app:not([data-state="idle"]) #startBtn { display: none; }
-
-  /* ---- age gate ---- */
+  /* ---- Minimal Glowing Safety Gate ---- */
   #gate {
-    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
-    background: var(--night); padding: 24px; overflow-y: auto;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 10%, #103223 0%, #070d0a 58%, #040705 100%);
+    padding: calc(32px + env(safe-area-inset-top, 0px)) 24px calc(26px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
   }
-  .gate-box { max-width: 400px; width: 100%; }
-  .gate-box img { width: 88px; height: 88px; border-radius: 22px; display: block; margin-bottom: 20px; }
-  .gate-box h2 { font-size: 1.7rem; line-height: 1.15; margin: 0 0 10px; }
-  .gate-box p { color: var(--cream); opacity: .85; line-height: 1.5; margin: 0 0 20px; }
-  .gate-box label { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 20px; line-height: 1.4; }
-  .gate-box input[type=checkbox] { margin-top: 3px; width: 20px; height: 20px; accent-color: var(--gold); }
+  .gate-box { max-width: 380px; width: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 26px; }
+  .gate-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; }
+  .gate-head h2 { margin: 0; font-size: 1.8rem; font-weight: 800; }
+
+  .rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .rule-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 20px 12px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: center;
+  }
+  .rule-icon { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; }
+  .rule-icon svg { width: 24px; height: 24px; }
+  .rule-icon.green { background: rgba(0, 229, 153, 0.14); color: #2df0ae; box-shadow: 0 0 20px rgba(0, 229, 153, 0.22); }
+  .rule-icon.amber { background: rgba(245, 185, 53, 0.14); color: #ffd066; box-shadow: 0 0 20px rgba(245, 185, 53, 0.22); }
+  .rule-icon.blue  { background: rgba(96, 165, 250, 0.14); color: #7cc0ff; box-shadow: 0 0 20px rgba(96, 165, 250, 0.22); }
+  .rule-icon.red   { background: rgba(255, 123, 114, 0.14); color: #ff8f87; box-shadow: 0 0 20px rgba(255, 123, 114, 0.22); }
+  .rule-card span { font-size: 0.92rem; font-weight: 700; color: var(--cream); }
+
+  .gate-footer { display: flex; flex-direction: column; gap: 14px; }
+  .age-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--cream);
+    cursor: pointer;
+  }
+  .age-label input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--gold); }
+
   #gateStart {
-    width: 100%; cursor: pointer; border: 0; border-radius: 999px; padding: 14px;
-    font: inherit; font-size: 1.05rem; font-weight: 800; background: var(--gold); color: var(--gold-ink);
+    width: 100%;
+    height: 56px;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: var(--gold-ink);
+    background: linear-gradient(135deg, #ffd46b 0%, #f2b230 100%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    box-shadow: 0 10px 28px var(--gold-glow);
   }
-  #gateStart:disabled { opacity: .4; cursor: not-allowed; }
-  #gateError { color: var(--danger); min-height: 1.4em; margin: 14px 0 0; }
+  #gateStart:disabled { opacity: 0.3; box-shadow: none; cursor: not-allowed; }
+  #gateError { color: var(--danger); font-size: 0.85rem; text-align: center; min-height: 1.2em; margin: 0; }
 </style>
 </head>
 <body>
 
 <div id="gate">
   <div class="gate-box">
-    <img src="/icon.svg" alt="">
-    <h2>በቡና ሰዓት በቪዲዮ ከአዲስ ሰው ጋር ይተዋወቁ</h2>
-    <p>በቪዲዮ ከማታውቁት ሰው ጋር ትገናኛላችሁ። አንድ ሰው ካስቸገራችሁ ወይም ምቾት ካሳጣችሁ፣ ባንዲራውን ተጭናችሁ ሪፖርት አድርጉና እለፉ።</p>
-    <label>
-      <input type="checkbox" id="ageCheck">
-      <span>ዕድሜዬ 18 ወይም ከዚያ በላይ ነው፤ ደንቦቹንም አከብራለሁ፡ እርቃንነት፣ ትንኮሳ ወይም ሕገ-ወጥ ይዘት የለም</span>
-    </label>
-    <button id="gateStart" disabled>ካሜራ ይፍቀዱና ይጀምሩ</button>
-    <p id="gateError" role="alert"></p>
+    <div class="gate-head">
+      <div class="logo-stage sm">
+        <img class="jebena-logo" src="./icon.svg" alt="Jebena-Match">
+      </div>
+      <h2>Jebena-Match</h2>
+    </div>
+
+    <div class="rules-grid">
+      <div class="rule-card">
+        <div class="rule-icon green" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        </div>
+        <span>ንጹህ ቆይታ</span>
+      </div>
+      <div class="rule-card">
+        <div class="rule-icon amber" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+        </div>
+        <span>መቅረጽ የለም</span>
+      </div>
+      <div class="rule-card">
+        <div class="rule-icon blue" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18"/><path d="M6 4h12l-2.5 4.5L18 13H6"/></svg>
+        </div>
+        <span>24/7 ሪፖርት</span>
+      </div>
+      <div class="rule-card">
+        <div class="rule-icon red" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        </div>
+        <span>18+ ብቻ</span>
+      </div>
+    </div>
+
+    <div class="gate-footer">
+      <label class="age-label">
+        <input type="checkbox" id="ageCheck">
+        <span>18+ ነኝ፣ ደንቦቹን አከብራለሁ</span>
+      </label>
+      <button id="gateStart" disabled>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M15 8v8H5V8h10m1-2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4V7a1 1 0 0 0-1-1z"/></svg>
+        <span>ጀምር</span>
+      </button>
+      <p id="gateError" role="alert"></p>
+    </div>
   </div>
 </div>
 
 <div id="app" data-state="idle">
-
-  <!-- top: the stranger -->
-  <section class="pane">
+  <section class="pane pane-top">
     <video id="remote" autoplay playsinline></video>
 
-    <div class="center">
-      <p id="status">Press Start to meet someone.</p>
-      <button id="startBtn">Start</button>
+    <div class="idle-hero idle-only">
+      <div class="idle-topbar">
+        <div class="icon-chip">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="idleOnline">9</span>
+        </div>
+        <button class="icon-chip btn" id="rulesBtn" type="button" aria-label="ደንቦች" title="ደንቦች">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </button>
+      </div>
+
+      <div class="hero-center">
+        <div class="logo-stage lg">
+          <img class="jebena-logo" src="./icon.svg" alt="Jebena-Match">
+        </div>
+        <h1 class="brand-title">Jebena-Match</h1>
+      </div>
+
+      <div class="hero-bottom">
+        <div class="mini-chips">
+          <div class="icon-chip">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+            <span>ኢትዮጵያ</span>
+          </div>
+          <div class="icon-chip">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>18+</span>
+          </div>
+        </div>
+
+        <button id="startBtn" type="button">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M15 8v8H5V8h10m1-2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4V7a1 1 0 0 0-1-1z"/></svg>
+          <span>ጀምር</span>
+        </button>
+      </div>
     </div>
 
-    <div class="badge">
-      <img src="/icon.svg" alt="">
-      <div><strong>Jebena-Match</strong><span id="online">9 online</span></div>
+    <div class="status-overlay active-only">
+      <p id="status" hidden>በመፈለግ ላይ...</p>
     </div>
 
-    <div class="top-actions when-active">
-      <button class="round" id="reportBtn" aria-label="Report this person" title="Report" disabled>
+    <div class="badge active-only">
+      <img class="jebena-logo" src="./icon.svg" alt="">
+      <div>
+        <strong>Jebena-Match</strong>
+        <span id="online">● 9</span>
+      </div>
+    </div>
+
+    <div class="top-actions active-only">
+      <button class="round" id="reportBtn" aria-label="ሪፖርት" title="ሪፖርት" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18"/><path d="M6 4h12l-2.5 4.5L18 13H6"/></svg>
       </button>
-      <button class="round" id="stopBtn" aria-label="Stop" title="Stop">
+      <button class="round" id="stopBtn" aria-label="አቁም" title="አቁም">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
 
-    <button class="round big when-active" id="nextBtn" aria-label="Next person" title="Next">
+    <button class="round big active-only" id="nextBtn" aria-label="ቀጣይ" title="ቀጣይ">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.5 5.5l10 6.5-10 6.5z"/><rect x="17.5" y="5.5" width="2.8" height="13" rx="1.2"/></svg>
     </button>
   </section>
 
-  <!-- bottom: you -->
-  <section class="pane">
+  <section class="pane pane-bottom">
     <video id="local" autoplay playsinline muted></video>
+    <div id="messages" class="active-only" aria-live="polite"></div>
 
-    <div id="messages" class="when-active" aria-live="polite"></div>
-
-    <form id="chatForm" class="when-active">
-      <input id="chatInput" type="text" maxlength="500" placeholder="Say something..." autocomplete="off" disabled>
-      <button id="sendBtn" aria-label="Send" disabled>
+    <form id="chatForm" class="active-only">
+      <input id="chatInput" type="text" maxlength="500" placeholder="..." autocomplete="off" disabled>
+      <button id="sendBtn" aria-label="ላክ" disabled>
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.5L21 3l-8.5 18-2.2-7.3z"/></svg>
       </button>
     </form>
 
-    <button class="round when-active" id="muteBtn" aria-label="Mute stranger" aria-pressed="false" title="Mute stranger">
+    <button class="round active-only" id="muteBtn" aria-label="ድምፅ ዝጋ" aria-pressed="false" title="ድምፅ ዝጋ">
       <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg>
       <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
     </button>
@@ -206,25 +516,55 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
-  // ---- Settings -------------------------------------------------------------
-  // STUN servers help two browsers find each other. Free.
-  // If some pairs only see a black screen, add a TURN server (for example the
-  // free tier from Metered) by pasting its details into this list:
-  //   { urls: "turn:YOUR_TURN_HOST:443", username: "YOUR_USERNAME", credential: "YOUR_PASSWORD" }
-  const ICE_SERVERS = [
+  // Inline Jebena fallback so the logo never breaks if /icon.svg isn't served
+  const FALLBACK_JEBENA_SVG = "data:image/svg+xml," + encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+      <rect width="256" height="256" rx="56" fill="#0d4f33"/>
+      <circle cx="128" cy="134" r="88" fill="#2c6e49"/>
+      <path d="M84 82l-30-32c-4-4-11-1-12 5-1 5 2 10 6 13l28 28z" fill="#27140c"/>
+      <path d="M162 94c38-6 66 28 54 68-8 27-26 42-48 48" fill="none" stroke="#27140c" stroke-width="16" stroke-linecap="round"/>
+      <path d="M104 86h48l8 44c26 16 38 45 30 78l-10 22H86l-10-22c-8-33 4-62 30-78z" fill="#c86d28"/>
+      <path d="M78 72l-26-24 14-14 26 24z" fill="#c86d28"/>
+      <ellipse cx="128" cy="82" rx="34" ry="14" fill="#27140c"/>
+      <circle cx="128" cy="64" r="11" fill="#27140c"/>
+      <rect x="103" y="98" width="50" height="9" fill="#0b5d3b"/>
+      <rect x="101" y="107" width="54" height="9" fill="#f2b230"/>
+      <rect x="99" y="116" width="58" height="9" fill="#d93829"/>
+      <path d="M76 190q52 18 104 0" fill="none" stroke="#27140c" stroke-width="9"/>
+      <path d="M106 46q-10-14 2-28M138 42q10-14-2-28" fill="none" stroke="#e9e4cf" stroke-width="7" stroke-linecap="round"/>
+    </svg>
+  `);
+
+  document.querySelectorAll("img.jebena-logo").forEach((img) => {
+    img.addEventListener("error", () => {
+      if (img.dataset.fallbackApplied) return;
+      img.dataset.fallbackApplied = "1";
+      img.src = FALLBACK_JEBENA_SVG;
+    }, { once: true });
+    if (img.complete && img.naturalWidth === 0) {
+      img.dataset.fallbackApplied = "1";
+      img.src = FALLBACK_JEBENA_SVG;
+    }
+  });
+
+  // STUN and TURN servers are loaded from the server's /ice address.
+  // TURN is what lets people on strict networks (mobile data, offices) connect.
+  let iceServers = [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
   ];
+  fetch("/ice")
+    .then((r) => r.json())
+    .then((list) => { iceServers = list; })
+    .catch(() => {});
+
   const MAX_MESSAGES_ON_SCREEN = 6;
-  // ---------------------------------------------------------------------------
+  const CONNECT_TIMEOUT_MS = 25000; // give up on a stuck connection after this long
 
   const $ = (id) => document.getElementById(id);
   const socket = io();
 
-  let localStream = null;
-  let pc = null;
-  let pendingCandidates = [];
-  let state = "idle"; // idle | searching | matched
+  let localStream = null, pc = null, pendingCandidates = [], connectTimer = null, state = "idle";
 
   function setState(next, statusText) {
     state = next;
@@ -233,14 +573,14 @@
     $("chatInput").disabled = next !== "matched";
     $("sendBtn").disabled = next !== "matched";
     const status = $("status");
-    if (statusText) { status.textContent = statusText; status.hidden = false; }
+    if (statusText && next !== "idle") { status.textContent = statusText; status.hidden = false; }
     else status.hidden = true;
   }
 
   function addMessage(kind, text) {
     const div = document.createElement("div");
     div.className = "msg " + kind;
-    div.textContent = text; // textContent keeps strangers from injecting HTML
+    div.textContent = text;
     const box = $("messages");
     box.appendChild(div);
     while (box.children.length > MAX_MESSAGES_ON_SCREEN) box.removeChild(box.firstChild);
@@ -248,20 +588,17 @@
 
   function clearMessages() { $("messages").innerHTML = ""; }
 
-  // ---- Camera ---------------------------------------------------------------
   async function getCamera() {
     if (localStream) return true;
     try {
       localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       $("local").srcObject = localStream;
       return true;
-    } catch (e) {
-      return false;
-    }
+    } catch { return false; }
   }
 
-  // ---- WebRTC ---------------------------------------------------------------
   function closePeer() {
+    clearTimeout(connectTimer);
     if (pc) { pc.close(); pc = null; }
     pendingCandidates = [];
     $("remote").srcObject = null;
@@ -269,23 +606,20 @@
 
   function createPeer(initiator) {
     closePeer();
-    const peer = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const peer = new RTCPeerConnection({ iceServers });
     pc = peer;
     localStream.getTracks().forEach((t) => peer.addTrack(t, localStream));
-
     peer.ontrack = (e) => { if (peer === pc) $("remote").srcObject = e.streams[0]; };
-    peer.onicecandidate = (e) => {
-      if (peer === pc && e.candidate) socket.emit("signal", { candidate: e.candidate });
-    };
+    peer.onicecandidate = (e) => { if (peer === pc && e.candidate) socket.emit("signal", { candidate: e.candidate }); };
     peer.onconnectionstatechange = () => {
       if (peer !== pc) return;
-      if (peer.connectionState === "connected") {
-        $("status").hidden = true;
-      } else if (peer.connectionState === "failed") {
-        addMessage("system", "Could not connect. Finding someone new...");
-        next();
-      }
+      if (peer.connectionState === "connected") { clearTimeout(connectTimer); $("status").hidden = true; }
+      else if (peer.connectionState === "failed") { addMessage("system", "..."); next(); }
     };
+    // If the link is still not up after a while, move on instead of hanging on "connecting".
+    connectTimer = setTimeout(() => {
+      if (peer === pc && peer.connectionState !== "connected") next();
+    }, CONNECT_TIMEOUT_MS);
 
     if (initiator) {
       peer.createOffer()
@@ -314,73 +648,37 @@
     } catch (e) { console.error(e); }
   });
 
-  // ---- Server events --------------------------------------------------------
-  socket.on("waiting", () => setState("searching", "Looking for someone..."));
-
-  socket.on("matched", ({ initiator }) => {
-    clearMessages();
-    addMessage("system", "You are connected. Say hi.");
-    setState("matched", "Connecting...");
-    createPeer(initiator);
-  });
-
-  socket.on("partner-left", () => {
-    closePeer();
-    clearMessages();
-    addMessage("system", "Stranger left. Looking for someone new...");
-    setState("searching", "Looking for someone...");
-    socket.emit("ready");
-  });
-
+  socket.on("waiting", () => setState("searching", "በመፈለግ ላይ..."));
+  socket.on("matched", ({ initiator }) => { clearMessages(); addMessage("system", "👋"); setState("matched", "በመገናኘት ላይ..."); createPeer(initiator); });
+  socket.on("partner-left", () => { closePeer(); clearMessages(); setState("searching", "በመፈለግ ላይ..."); socket.emit("ready"); });
   socket.on("chat", (text) => addMessage("them", text));
-  socket.on("online", (n) => { $("online").textContent = n + " online"; });
+  socket.on("online", (n) => { $("online").textContent = "● " + n; $("idleOnline").textContent = n; });
+  socket.on("blocked", () => { closePeer(); setState("idle"); alert("ታግደዋል።"); });
 
-  socket.on("blocked", () => {
-    closePeer();
-    setState("idle", "You have been blocked after several reports.");
-  });
-
-  // ---- Buttons --------------------------------------------------------------
-  function start() {
-    setState("searching", "Looking for someone...");
+  async function start() {
+    const ok = await getCamera();
+    if (!ok) { $("gate").hidden = false; $("gateError").textContent = "ካሜራ ፈቃድ ይስጡ።"; return; }
+    setState("searching", "በመፈለግ ላይ...");
     socket.emit("ready");
   }
-
-  function next() {
-    closePeer();
-    clearMessages();
-    setState("searching", "Looking for someone...");
-    socket.emit("ready");
-  }
-
-  function stop() {
-    socket.emit("leave");
-    closePeer();
-    clearMessages();
-    setState("idle", "Press Start to meet someone.");
-  }
+  function next() { closePeer(); clearMessages(); setState("searching", "በመፈለግ ላይ..."); socket.emit("ready"); }
+  function stop() { socket.emit("leave"); closePeer(); clearMessages(); setState("idle"); }
 
   $("startBtn").addEventListener("click", start);
   $("nextBtn").addEventListener("click", next);
   $("stopBtn").addEventListener("click", stop);
+  $("rulesBtn").addEventListener("click", () => { $("gate").hidden = false; });
 
   $("reportBtn").addEventListener("click", () => {
-    if (state !== "matched") return;
-    if (confirm("Report this person and move on?")) {
-      socket.emit("report");
-      next();
-    }
+    if (state === "matched" && confirm("ሪፖርት ያድርጉ?")) { socket.emit("report"); next(); }
   });
 
-  // Mutes the stranger's sound on your side (they can still hear you).
   $("muteBtn").addEventListener("click", () => {
     const muted = !$("remote").muted;
     $("remote").muted = muted;
     const btn = $("muteBtn");
     btn.classList.toggle("muted", muted);
     btn.setAttribute("aria-pressed", String(muted));
-    btn.setAttribute("aria-label", muted ? "Unmute stranger" : "Mute stranger");
-    btn.title = muted ? "Unmute stranger" : "Mute stranger";
   });
 
   $("chatForm").addEventListener("submit", (e) => {
@@ -392,21 +690,16 @@
     $("chatInput").value = "";
   });
 
-  // ---- Age gate -------------------------------------------------------------
   $("ageCheck").addEventListener("change", (e) => { $("gateStart").disabled = !e.target.checked; });
-
   $("gateStart").addEventListener("click", async () => {
     $("gateError").textContent = "";
     const ok = await getCamera();
-    if (!ok) {
-      $("gateError").textContent = "Camera or microphone is blocked. Allow access in your browser's address bar, then try again.";
-      return;
-    }
+    if (!ok) { $("gateError").textContent = "ካሜራ ፈቃድ ይስጡ።"; return; }
     $("gate").hidden = true;
     start();
   });
 
-  setState("idle", "Press Start to meet someone.");
+  setState("idle");
 </script>
 </body>
 </html>
